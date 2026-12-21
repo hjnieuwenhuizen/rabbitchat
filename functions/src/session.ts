@@ -1,4 +1,4 @@
-import { reasons, topics, type Command, type Session, type Topic } from './contracts.ts'
+import { reasons, topics, type Command, type Reason, type Session, type Topic } from './contracts.ts'
 import { randomInt, randomUUID } from 'node:crypto'
 
 const WAIT = 45_000

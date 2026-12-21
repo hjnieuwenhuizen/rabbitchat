@@ -24,3 +24,15 @@ firebase-export-*/
 .DS_Store
 
 functions/lib/
+
+# Local emulators, CLI auth and signing material
+.secret
+.secret.*
+.runtimeconfig.json
+.firebaserc
+.npmrc
+*.p12
+*.pfx
+*.jks
+*.keystore
+credentials.json
