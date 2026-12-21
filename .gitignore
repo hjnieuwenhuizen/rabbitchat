@@ -1,0 +1,24 @@
+# Dependencies and build output
+node_modules/
+dist/
+coverage/
+*.tsbuildinfo
+
+# Local configuration and credentials
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*firebase-adminsdk*.json
+*service-account*.json
+*serviceAccount*.json
+application_default_credentials.json
+
+# Local Firebase state
+.firebase/
+firebase-export-*/
+*-debug.log*
+*.log
+
+.DS_Store
