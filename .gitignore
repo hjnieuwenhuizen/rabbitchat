@@ -22,3 +22,5 @@ firebase-export-*/
 *.log
 
 .DS_Store
+
+functions/lib/

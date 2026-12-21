@@ -1,0 +1,31 @@
+{
+  "name": "rabbitchat",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "review": "node scripts/review.ts",
+    "build": "vite build",
+    "test": "node --test tests/session.test.ts"
+  },
+  "engines": {
+    "node": ">=24"
+  },
+  "dependencies": {
+    "@fontsource-variable/dm-sans": "5.3.1",
+    "@fontsource/bowlby-one-sc": "5.3.1",
+    "firebase": "12.19.0",
+    "lucide-react": "1.94.0",
+    "react": "19.3.1",
+    "react-dom": "19.3.1"
+  },
+  "devDependencies": {
+    "@types/node": "24.19.5",
+    "@types/react": "19.3.4",
+    "@types/react-dom": "19.3.0",
+    "esbuild": "0.27.7",
+    "prettier": "^3.10.3",
+    "typescript": "5.9.3",
+    "vite": "7.3.8"
+  }
+}

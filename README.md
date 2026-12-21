@@ -1,60 +1,53 @@
-# RabbitChat
+# RabbitChat · Sticker Club
 
-Pick a few interests and meet someone at random who shares one of them. RabbitChat shows you the common ground before either camera goes live.
+Pick up to five illustrated interests. Meet a random guest who shares at least one. Both guests see their common stickers and decide whether to start a one-to-one WebRTC call.
 
-**Status** — Architecture proposal. This repository starts from scratch. There is no running service yet.
+## Review locally
 
-## The first call
+Use Node 24. No cloud credentials are required.
 
-1. Pick one to five topics from a shared list. Preview your microphone and camera locally.
-2. Join the queue. If you picked climbing and jazz, a climber or a jazz fan is eligible. Someone with neither interest is not.
-3. See the shared topic and choose whether to connect. Media starts only after both people accept.
-4. Select **Next** to end the call and search again. **Leave** stops the search and releases the camera and microphone. Blocking and reporting are available throughout the call.
-
-An empty queue stays honest. Offer to edit interests or leave. Never silently widen the search to unrelated people. The first demo uses a controlled pool of testers and the same random matcher intended for launch.
-
-## Proposed architecture
-
-```text
- React client A                                      React client B
-      │                                                    │
-      ├──── callable functions · queue, consent, Next ─────┤
-      ├──── Firestore · private status and signalling ──────┤
-      │                                                    │
-      └──────────── WebRTC media via TURN ─────────────────┘
+```sh
+npm ci
+npm run review
 ```
 
-| Component | Responsibility |
+Open [RabbitChat](http://127.0.0.1:4181/). The review server binds to loopback and uses an in-memory queue. Restart it after source changes.
+
+- **Try solo** connects a second WebRTC peer in the same tab. The rabbit sends scripted messages and cycles through your stickers on **Next**. No other user joins.
+- **Let’s hop in** opens your device preview. Open a second tab, pick at least one overlapping sticker, then join the queue in both tabs. Accept in one to test the consent gate. Accept in both to start. Keep the mics muted on a shared device to avoid feedback.
+- **Next** closes the call, releases devices and queues you again. A pair cannot rematch for 60 seconds. Open a third tab to try an immediate new match.
+- **Block or report** ends the call. Reports and blocks in local review are held in server memory. A reload creates a new guest identity.
+
+Camera and mic start off. An animated rabbit supplies a video track when the camera is off. Chat uses a WebRTC data channel, with a maximum of 400 characters per message and 50 messages in UI memory. The application does not record media or store chat transcripts. A participant can still record their own screen.
+
+## Implementation
+
+The React client in `src/` uses the same session commands against the loopback server and the Firebase callable. The local transport polls for changes. The cloud transport subscribes to the user's own Firestore session and uses relay-only ICE. Direct connections are reserved for local testing and the in-tab practice partner.
+
+`functions/src/session.ts` owns validation, matching, consent and signalling. A Firestore transaction claims both tickets and publishes a private session view for each user. The review server serializes the same transitions in memory. Attempt IDs reject stale commands. Revisions prevent delayed responses rolling the client back.
+
+| Limit | Behavior |
 | --- | --- |
-| React, TypeScript and Vite on Firebase Hosting | Static client, device preview, call controls and a typed session state machine |
-| Firebase Authentication and App Check | Identify a session and check app requests. Anonymous identities are suitable for controlled testing. |
-| TypeScript on Cloud Functions for Firebase | Validate input, enforce limits, match participants, handle consent and issue short-lived relay credentials |
-| Cloud Firestore | Store queue leases, assignments, blocks and room state. Exchange offers, answers and batched ICE candidates between room members. |
-| WebRTC and managed TURN | Carry audio and video. Relay-only mode keeps strangers from receiving each other's direct network addresses. |
-| Vitest and Firebase Emulator Suite | Exercise pairing, cancellation, concurrent calls and database rules locally |
+| Queue | 45-second lease, renewed every 15 seconds |
+| Matching | Random among eligible candidates, up to 24 waiting tickets per Firestore lookup |
+| Consent | Both guests must accept within 45 seconds |
+| Call | 15 minutes in the client, one SDP exchange per room |
+| Cleanup | End clears SDP. Firestore TTL targets two minutes after expiry. Deletion is asynchronous. |
 
-Keep the matcher independent of Firebase. A callable function validates a request and passes it to the matching service. A Firestore adapter owns transactions. On the client, a controller coordinates the state machine, room subscriptions and browser media APIs.
+Run `node --test tests/session.test.ts` for the matcher spec. GitHub Actions checks client types, builds the Vite bundle and compiles the callable on Node 22.
 
-## Matching without double bookings
+## Firebase staging
 
-- Keep one active ticket per user with a unique attempt ID, normalized interest IDs and an expiry time. Only the backend can read the queue or create matches.
-- Look up a bounded set of waiting tickets with overlapping interests. Exclude the caller, expired tickets, blocks in either direction and recent pairings. Pick randomly among eligible tickets, giving longer waits priority as the pool grows.
-- In one [Firestore transaction](https://firebase.google.com/docs/firestore/manage-data/transactions), recheck both tickets and their attempt IDs, claim them and assign a single room to both users. If another request wins, retry against fresh candidates.
-- Listen only to the caller's assignment and current room. Renew a waiting lease with backoff and retry matching so simultaneous arrivals cannot strand each other. Stop on cancellation or timeout.
-- Scope consent, signalling and leave events to the current room and attempt. A delayed **Next** from a previous call must never close a new one.
+Cloud matching defaults to disabled. Use an isolated staging project and restrict access to testers before enabling it.
 
-## Privacy and release gates
+1. Configure Firebase Authentication with anonymous sign-in, Firestore, Hosting and App Check with reCAPTCHA Enterprise. Register the web app and put its public settings in a local `.env.local` following `.env.example`. Setting the project ID selects cloud matching even in the review server.
+2. Install the Functions dependencies with `npm ci --prefix functions`. Configure the Cloudflare TURN key ID and API token as Functions secrets named `TURN_KEY_ID` and `TURN_KEY_TOKEN`. Never put TURN secrets in Vite variables.
+3. Use the Firebase CLI with an explicit staging project. Deploy the Firestore rules and indexes, verify TTL policies and wait for indexes. Build the client in CI and deploy Hosting and Functions. The function runs in europe-west1. Set the function parameter `MATCHING_ENABLED=true` only for a controlled test, then redeploy Functions. Setting it to false pauses new matches and credential issuance. Active media can continue.
+4. Test App Check, cross-user read denial, concurrent joins, browser permission denial, relay-only calls across networks, lost connectivity and report handling before release.
 
-Deny database access by default. Clients can read their own assignments. Only accepted room members can exchange signalling data, and each can write only their own messages. Check expiry on access and remove stale data separately. Do not record media or log raw signalling payloads.
+## Limits before public access
 
-Before opening the queue to strangers, define age eligibility, test abuse controls and establish a reporting and moderation process. A guest can reset an anonymous identity, so a UID block alone is insufficient. Stop a call immediately on block or report.
-
-Test simultaneous joins, one-sided acceptance, dropped connections, duplicate requests, camera denial, a failed relay and attempts to read another room. Use a separate Firebase project for any deployment.
-
-## Cost model
-
-Start locally in the emulators. For deployment, use [Firebase Blaze](https://firebase.google.com/docs/functions/get-started) with zero minimum function instances, bounded concurrency and a maximum instance count. Expect occasional cold starts. Keep [Firestore reads](https://firebase.google.com/docs/firestore/pricing) proportional to active searches and calls.
-
-Relay-only video trades bandwidth for peer privacy. Start with modest video resolution, limit call duration and issue [TURN credentials](https://developers.cloudflare.com/realtime/turn/) only to accepted participants. Keep provider secrets server-side. Track relay bytes per call minute, queue reads per match and failed connections.
-
-Configure [billing alerts](https://cloud.google.com/billing/docs/how-to/budgets) before deployment. Alerts alone do not stop spending. Enforce request limits and provide a server-side switch to pause new matches and relay credentials if usage spikes.
+- Guest identities reset on reload. Blocks cover the current guest IDs only. Add durable abuse prevention, an eligibility policy, report review and a retention policy for reports and blocks before opening the queue.
+- TURN bandwidth, Firestore operations and callable usage incur costs. Configure quotas, alerts and application-level rate limits first. A three-instance cap and one short-lived TURN credential per participant per call do not cap spending.
+- Firestore samples a bounded pool. High contention and many blocked candidates can delay matching. Measure contention and wait times before expanding the pool.
+- Relay failures end the call. There is no automatic ICE restart. Call duration relies on the client and short-lived credentials. The local review server is for trusted tabs on one device only.

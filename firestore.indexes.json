@@ -1,0 +1,19 @@
+{
+  "indexes": [
+    {
+      "collectionGroup": "tickets",
+      "queryScope": "COLLECTION",
+      "fields": [
+        { "fieldPath": "interests", "arrayConfig": "CONTAINS" },
+        { "fieldPath": "state.phase", "order": "ASCENDING" },
+        { "fieldPath": "state.expires", "order": "ASCENDING" }
+      ]
+    }
+  ],
+  "fieldOverrides": [
+    { "collectionGroup": "tickets", "fieldPath": "ttl", "ttl": true, "indexes": [] },
+    { "collectionGroup": "sessions", "fieldPath": "ttl", "ttl": true, "indexes": [] },
+    { "collectionGroup": "sessions", "fieldPath": "remoteSDP", "indexes": [] },
+    { "collectionGroup": "tickets", "fieldPath": "state.remoteSDP", "indexes": [] }
+  ]
+}
