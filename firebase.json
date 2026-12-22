@@ -48,6 +48,7 @@
         "predeploy": ["npm --prefix functions run build"],
         "ignore": ["node_modules", ".git", ".env*", ".secret*", "*-debug.log"]
     },
+    "storage": { "rules": "storage.rules" },
     "firestore": {
         "rules": "firestore.rules",
         "indexes": "firestore.indexes.json"
