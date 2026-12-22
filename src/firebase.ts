@@ -5,7 +5,7 @@ import { getAuth, GoogleAuthProvider, signInWithPopup, signOut } from 'firebase/
 import { getFirestore, doc, onSnapshot } from 'firebase/firestore'
 import { getFunctions, httpsCallable } from 'firebase/functions'
 import type { Command, Session, Contact, SocialCommand } from '../functions/src/contracts.ts'
-import type { Reply, Transport, Verification } from './transport.ts'
+import type { AccountCard, Reply, Transport } from './transport.ts'
 
 interface WebConfig {
     firebase: FirebaseOptions
@@ -64,11 +64,10 @@ export async function firebase(): Promise<Transport> {
             ? auth.currentUser
             : (await signInWithPopup(auth, new GoogleAuthProvider())).user
     const service = getFunctions(app, 'europe-west1')
-    const account = httpsCallable<{ type: 'profile'; card: Profile | null }, { card: Profile | null }>(
-        service,
-        'session',
-    )
-    const verify = httpsCallable<{ start: boolean }, Verification>(service, 'verifyAdult')
+    const account = httpsCallable<
+        { type: 'profile'; card: Profile | null; confirmAdult: boolean },
+        AccountCard
+    >(service, 'session')
     const social = httpsCallable<{ type: 'social'; action: SocialCommand }, { contacts: Contact[] }>(
         service,
         'session',
@@ -79,13 +78,10 @@ export async function firebase(): Promise<Transport> {
     })
     return {
         uid: user.uid,
-        async card(card) {
-            return (await account({ type: 'profile', card: card ?? null })).data.card
+        async card(card, confirmAdult = false) {
+            return (await account({ type: 'profile', card: card ?? null, confirmAdult })).data
         },
         logout: () => signOut(auth),
-        async verify(start) {
-            return (await verify({ start })).data
-        },
         async social(action) {
             return (await social({ type: 'social', action })).data.contacts
         },

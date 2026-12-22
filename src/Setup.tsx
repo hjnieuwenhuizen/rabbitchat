@@ -37,59 +37,52 @@ export function Setup({
 }) {
     const [draft, setDraft] = useState<Profile>(identity?.profile ?? blank)
     const [answers, setAnswers] = useState(identity?.answers ?? ['', '', ''])
-    const [verified, setVerified] = useState(local)
+    const [loaded, setLoaded] = useState(local)
+    const [ageLocked, setAgeLocked] = useState(false)
+    const [confirmAdult, setConfirmAdult] = useState(false)
     const [signed, setSigned] = useState(false)
     const [error, setError] = useState('')
     const [busy, setBusy] = useState(false)
     const [more, setMore] = useState(false)
 
-    async function verify(start: boolean) {
+    async function signIn(): Promise<void> {
         setBusy(true)
         setError('')
         try {
             const client = await connect()
             setSigned(true)
-            const check = await client.verify(start)
-            if (check.url) {
-                window.location.assign(check.url)
-                return
-            }
-            if (check.age) {
-                const card = await client.card()
-                setVerified(true)
-                setDraft({ ...(card ?? draft), age: check.age })
-            } else if (check.pending) setError('Your check is still processing. Check again shortly.')
+            const account = await client.card()
+            if (account.card) setDraft(account.card)
+            setAgeLocked(account.ageLocked)
+            setLoaded(true)
         } catch {
-            setError('Adult verification is unavailable. Matching stays locked.')
+            setError('Couldn’t open your card. Try signing in again.')
         } finally {
             setBusy(false)
         }
     }
-    if (!verified)
+
+    if (!loaded)
         return (
             <section className="verification">
                 <ShieldCheck />
                 <h3>Adults only</h3>
                 <p>
-                    Sign in with Google. Stripe Identity checks your ID and selfie. RabbitChat uses the
-                    verified birth date to calculate your age, then saves your age and check status.
+                    Sign in with Google to create or edit your card. You must be at least 18. Ages are
+                    self-declared. If you suspect someone is under 18, end the call and report them.
                 </p>
                 {error && <p role="alert">{error}</p>}
-                <button className="go" disabled={busy} onClick={() => verify(false)}>
-                    {signed ? 'Check status' : 'Sign in & check status'}
+                <button className="go" disabled={busy} onClick={signIn}>
+                    {busy ? 'Opening your card…' : signed ? 'Retry' : 'Continue with Google'}
                 </button>
                 {signed && (
-                    <>
-                        <button className="alt" disabled={busy} onClick={() => verify(true)}>
-                            Start ID check
-                        </button>
-                        <button className="plain" onClick={signout}>
-                            Sign out
-                        </button>
-                    </>
+                    <button className="plain" onClick={signout}>
+                        Sign out
+                    </button>
                 )}
             </section>
         )
+
     const update = (key: keyof Profile, value: string | number) => setDraft({ ...draft, [key]: value })
     return (
         <form
@@ -99,7 +92,7 @@ export function Setup({
                 setBusy(true)
                 try {
                     const card = profile(draft)
-                    if (!local) await (await connect()).card(card)
+                    if (!local) await (await connect()).card(card, confirmAdult)
                     save({ profile: card, answers })
                 } catch (e) {
                     setError(e instanceof Error ? e.message : 'Check your details')
@@ -134,7 +127,7 @@ export function Setup({
                                 required
                                 min={18}
                                 max={120}
-                                readOnly={!local}
+                                readOnly={ageLocked}
                                 placeholder="18+"
                                 value={draft.age || ''}
                                 onChange={(e) => update('age', Number(e.target.value))}
@@ -143,6 +136,22 @@ export function Setup({
                     </div>
                     {draft.age > 0 && draft.age < 18 && (
                         <strong role="alert">Under 18? You can’t use RabbitChat.</strong>
+                    )}
+                    {ageLocked ? (
+                        <small>Your declared age is locked until your annual renewal.</small>
+                    ) : (
+                        <label className="ageDeclaration">
+                            <input
+                                type="checkbox"
+                                required
+                                checked={confirmAdult}
+                                onChange={(e) => setConfirmAdult(e.target.checked)}
+                            />
+                            <span>
+                                I’m at least 18 and the age I entered is accurate.
+                                {!local && ' My age will be locked for one year.'}
+                            </span>
+                        </label>
                     )}
                     <div className="two">
                         <FieldLabel label="Gender">
@@ -266,13 +275,13 @@ export function Setup({
             </div>
             {error && <div role="alert">{error}</div>}
             <div className="actions">
-                {identity && (
+                {(identity || signed) && (
                     <button type="button" className="plain" onClick={signout}>
                         <LogOut />
                         Sign out
                     </button>
                 )}
-                <small>{local ? 'Local review · self-declared age' : 'Adult check complete'}</small>
+                <small>{local ? 'Local review · self-declared age' : '18+ · Self-declared age'}</small>
                 <button className="go" disabled={busy || (!!draft.age && draft.age < 18)}>
                     Save card <ArrowRight />
                 </button>

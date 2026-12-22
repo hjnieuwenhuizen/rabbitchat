@@ -225,7 +225,7 @@ export function Room(props: Options & { answers: string[] }) {
                         </button>
                     </div>
                     <p className="note" role="status">
-                        <ShieldCheck /> {solo ? 'Simulated video · ' : 'Camera ready · '}
+                        <ShieldCheck /> {solo ? 'Simulated video · ' : 'Self-declared age · '}
                         {Math.min(seconds, 45)}s to join
                     </p>
                     {back}

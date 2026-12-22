@@ -36,3 +36,7 @@ functions/lib/
 *.jks
 *.keystore
 credentials.json
+
+# Hosting copies the artwork from its source files before maintenance deploys.
+/maintenance/sticker-club.svg
+/maintenance/rabbit.svg

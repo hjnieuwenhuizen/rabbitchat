@@ -1,21 +1,31 @@
 import { profile } from './discovery.ts'
-import { adult, enabled } from './adult.ts'
+import { declareAge, declaredAge, type Declaration } from './adult.ts'
 import { social, socialCommand, type Link } from './social.ts'
 import { initializeApp } from 'firebase-admin/app'
 import { getFirestore, Timestamp, type Transaction } from 'firebase-admin/firestore'
 import { onCall, HttpsError } from 'firebase-functions/v2/https'
-import { defineSecret } from 'firebase-functions/params'
+import { defineSecret, defineString } from 'firebase-functions/params'
 import { execute, parse, Invalid, type Ticket, type Store } from './session.ts'
 import { createHash } from 'node:crypto'
 
-export { verifyAdult } from './adult.ts'
-
 initializeApp()
 const db = getFirestore()
+const enabled = defineString('MATCHING_ENABLED', { default: 'false' })
 const key = defineSecret('TURN_KEY_ID')
 const token = defineSecret('TURN_KEY_TOKEN')
 
 const tickets = db.collection('tickets')
+const eligibility = db.collection('eligibility')
+
+async function declaration(tx: Transaction, uid: string): Promise<Declaration | undefined> {
+    return (await tx.get(eligibility.doc(uid))).data() as Declaration | undefined
+}
+
+async function requireAdult(tx: Transaction, uid: string): Promise<number> {
+    const age = declaredAge(await declaration(tx, uid), Date.now())
+    if (age === null) throw new HttpsError('permission-denied', 'Confirm your age in My card.')
+    return age
+}
 const blockId = (a: string, b: string) =>
     createHash('sha256')
         .update(JSON.stringify([a, b].sort()))
@@ -25,8 +35,7 @@ function store(tx: Transaction, now: number): Store {
     const links = (uid: string) => db.collection('accounts').doc(uid).collection('connections')
     return {
         async suspended(uid) {
-            const record = await tx.get(db.collection('eligibility').doc(uid))
-            return record.get('suspended') === true || !(record.get('until') > now)
+            return declaredAge(await declaration(tx, uid), now) === null
         },
         async list(uid) {
             return (await tx.get(links(uid).orderBy('time', 'desc').limit(40))).docs.map(
@@ -63,7 +72,7 @@ function store(tx: Transaction, now: number): Store {
         },
         report(a, b, room, reason) {
             if (reason === 'Possibly under 18')
-                tx.set(db.collection('eligibility').doc(b), { suspended: true }, { merge: true })
+                tx.set(eligibility.doc(b), { suspended: true }, { merge: true })
             tx.set(db.collection('reports').doc(blockId(a, room)), {
                 room,
                 reporter: a,
@@ -91,18 +100,26 @@ export const session = onCall(
     },
     async (req) => {
         const uid = req.auth?.uid
-        if (!uid) throw new HttpsError('unauthenticated', 'Sign in again.')
+        if (!uid || req.auth?.token.firebase.sign_in_provider !== 'google.com')
+            throw new HttpsError('unauthenticated', 'Sign in with Google.')
         try {
             if (req.data?.type === 'profile') {
                 if (enabled.value() !== 'true') throw new HttpsError('unavailable', 'Matching paused')
                 return db.runTransaction(async (tx) => {
-                    const age = await adult(tx, uid)
+                    const record = await declaration(tx, uid)
+                    if (record?.suspended)
+                        throw new HttpsError('permission-denied', 'Account unavailable')
                     const doc = db.collection('accounts').doc(uid)
-                    if (!req.data.card) return { card: (await tx.get(doc)).data()?.card ?? null }
+                    const now = Date.now()
+                    if (req.data.card === null) {
+                        const card = (await tx.get(doc)).get('card') ?? null
+                        return { card, ageLocked: declaredAge(record, now) !== null }
+                    }
                     const card = profile(req.data.card)
-                    if (age !== card.age) throw new Invalid('Use your verified age')
+                    const next = declareAge(record, card.age, req.data.confirmAdult, now)
+                    if (next !== record) tx.set(eligibility.doc(uid), next)
                     tx.set(doc, { card })
-                    return { card }
+                    return { card, ageLocked: true }
                 })
             }
             if (req.data?.type === 'social') {
@@ -110,7 +127,7 @@ export const session = onCall(
                 if (enabled.value() !== 'true' && command.type !== 'remove')
                     throw new HttpsError('unavailable', 'Matching paused')
                 const contacts = await db.runTransaction(async (tx) => {
-                    if (command.type !== 'remove') await adult(tx, uid)
+                    if (command.type !== 'remove') await requireAdult(tx, uid)
                     return social(store(tx, Date.now()), uid, command, Date.now())
                 })
                 return { contacts }
@@ -120,9 +137,9 @@ export const session = onCall(
                 throw new HttpsError('unavailable', 'Matching is paused.')
             const state = await db.runTransaction(async (tx) => {
                 if (!['leave', 'block', 'report'].includes(cmd.type)) {
-                    const age = await adult(tx, uid)
+                    const age = await requireAdult(tx, uid)
                     if (cmd.type === 'join' && age !== cmd.profile.age)
-                        throw new Invalid('Use your verified age')
+                        throw new Invalid('Use the age on your saved card')
                 }
                 const now = Date.now()
                 return execute(store(tx, now), uid, cmd, now)

@@ -1,0 +1,82 @@
+:root {
+    color-scheme: dark;
+    font:
+        500 100%/1.55 system-ui,
+        sans-serif;
+    color: #fffaeb;
+    background: #191824;
+}
+
+body {
+    margin: 0;
+    min-height: 100svh;
+    display: grid;
+    place-items: center;
+    background:
+        radial-gradient(#ffffff12 1px, transparent 1.5px) center / 18px 18px,
+        radial-gradient(ellipse at top, #48396b, transparent 72%);
+}
+
+main {
+    width: min(90%, 780px);
+    padding: clamp(32px, 6vh, 84px) 0;
+    text-align: center;
+}
+
+img {
+    display: block;
+    width: 100%;
+    height: auto;
+    border-radius: 2.25% / 6.25%;
+    box-shadow: 0 8px 0 #0d0b18;
+    transform: rotate(-2deg);
+}
+
+section {
+    margin-top: clamp(44px, 7vh, 76px);
+}
+
+span {
+    display: inline-block;
+    padding: 6px 15px;
+    border: 2px solid #191824;
+    border-radius: 24px;
+    box-shadow: 3px 3px 0 #0d0b18;
+    background: #ffdf44;
+    color: #191824;
+    font-size: 0.78rem;
+    font-weight: 900;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    transform: rotate(3deg);
+}
+
+h1 {
+    margin: 22px 0 16px;
+    font-size: clamp(2rem, 7vw, 4rem);
+    font-weight: 900;
+    line-height: 1.05;
+    letter-spacing: -0.055em;
+}
+
+p {
+    max-width: 44ch;
+    margin: auto;
+    color: #dad5e9;
+    font-size: clamp(1rem, 2.6vw, 1.2rem);
+    text-wrap: balance;
+}
+
+a {
+    display: inline-block;
+    padding: 12px 4px;
+    margin-top: 18px;
+    color: #ff9ec6;
+    font-weight: 750;
+    text-underline-offset: 5px;
+}
+
+a:hover,
+a:focus-visible {
+    color: #ffdf44;
+}

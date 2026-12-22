@@ -534,6 +534,21 @@ aside {
 .mail:empty {
     display: none;
 }
+.ageDeclaration {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    font-size: 14px;
+    font-weight: 700;
+    cursor: pointer;
+}
+.editor .ageDeclaration input {
+    flex: 0 0 20px;
+    width: 20px;
+    min-height: 20px;
+    padding: 0;
+    accent-color: var(--ink);
+}
 .verification {
     padding: 30px;
 }

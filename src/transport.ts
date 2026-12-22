@@ -6,15 +6,13 @@ export interface Reply {
     iceServers?: RTCIceServer[]
 }
 
-export interface Verification {
-    age?: number
-    url?: string
-    pending?: boolean
+export interface AccountCard {
+    card: Profile | null
+    ageLocked: boolean
 }
 
 export interface Transport {
-    card(value?: Profile): Promise<Profile | null>
-    verify(start: boolean): Promise<Verification>
+    card(value?: Profile, confirmAdult?: boolean): Promise<AccountCard>
     social(action: SocialCommand): Promise<Contact[]>
     logout(): Promise<void>
     uid: string
@@ -48,10 +46,7 @@ function review(): Transport {
             sessionStorage.removeItem('rc-guest')
         },
         async card(value) {
-            return value ?? null
-        },
-        async verify() {
-            return {}
+            return { card: value ?? null, ageLocked: false }
         },
         social(action) {
             return post<Contact[]>({ type: 'social', action })

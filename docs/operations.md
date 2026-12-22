@@ -42,8 +42,19 @@ Cloud matching defaults to disabled. This repository does not provision infrastr
 - Use separate Firebase projects for staging and production. Each needs Google sign-in, authorized domains, Firestore, Hosting and App Check with reCAPTCHA Enterprise. When reusing a project, review the existing rules and clients before replacing them.
 - For a push build, download the GitHub Actions artifact for the exact commit. It contains `dist/` and `functions/lib/`. Firebase Hosting supplies the web app settings through `/__/firebase/init.json`. Add `dist/app-check.json` with `{"siteKey":"<public reCAPTCHA Enterprise site key>"}` before deploying Hosting. Keep provider secrets out of both files.
 - To connect a local build to a staging project, copy [`.env.example`](../.env.example) to an ignored local environment file and fill all four public settings. A project ID selects the cloud transport and disables solo practice.
-- Use Functions secrets `TURN_KEY_ID` and `TURN_KEY_TOKEN` for Cloudflare TURN. Configure `IDENTITY_KEY` for [Stripe Identity verification sessions](https://docs.stripe.com/identity/verification-sessions) with permission to [read the verified date of birth](https://docs.stripe.com/identity/access-verification-results). Set the Functions parameter `IDENTITY_RETURN_URL` to the approved HTTPS app URL. Never put provider secrets into Vite variables.
-- The cloud flow uses a hosted document and matching selfie check. Sign back in through My card and check status after returning. The server looks up the session bound to the account, rejects test-mode results, calculates age in UTC and stores an age snapshot for 90 days. The snapshot can lag a birthday. The app does not persist identity documents, selfies or birth dates. Review provider retention and privacy terms before use. A live verification can incur charges.
+- Use Functions secrets `TURN_KEY_ID` and `TURN_KEY_TOKEN` for the Cloudflare TURN key ID and secret. Keep these in Secret Manager. Never use Vite variables for server secrets.
+- A Google account and an explicit 18+ declaration are required for matching. The server accepts ages 18–120, checks joins against the saved age, and requires a fresh declaration after 365 days. Ordinary card edits cannot change the age or extend that deadline. No ID, selfie or birth date is collected. Someone can still lie about their age or create another account.
 - Deploy rules and indexes, verify TTL policies, and deploy the client and Functions from CI with an explicit project. The function runs in europe-west1 on Node 22. Enable the parameter `MATCHING_ENABLED` only in a controlled environment after configuring the providers. Pausing matching prevents new credentials but cannot disconnect an established peer connection.
 - A suspected-underage report suspends future matching for the reported account. Establish human review, appeal, abuse prevention, retention and deletion workflows before public access. An unreviewed report can be false. Add rate limits, budget controls and safeguards against repeat signups. No automatic media moderation is provided.
-- Before public launch, exercise age verification, rules, App Check, simultaneous joins, relay failures, physical camera loss and cross-network calls in staging. Assess jurisdiction-specific obligations and provider eligibility. Local synthetic tests cannot establish production safety.
+- Before public launch, exercise age declarations, rules, App Check, simultaneous joins, relay failures, physical camera loss and cross-network calls in staging. Assess jurisdiction-specific obligations and provider eligibility. Local synthetic tests cannot establish production safety.
+
+## Maintenance
+
+Use the separate configuration to stop client access and replace the app with the static maintenance page. From the repository root, run the following with the intended project ID.
+
+```sh
+firebase deploy --project "$PROJECT_ID" --config firebase.maintenance.json --only firestore:rules
+firebase deploy --project "$PROJECT_ID" --config firebase.maintenance.json --only hosting
+```
+
+The rules deny all Firestore client reads and writes. They do not disable Admin SDK access or terminate established calls. If Functions are already deployed, also pause matching. The maintenance page uses the local artwork and requests no device access. Keep maintenance active until the production configuration and real calls have been tested. Restore the normal rules and Hosting together using `firebase.json` when ready.

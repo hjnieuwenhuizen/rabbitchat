@@ -6,6 +6,7 @@
     <strong>Pick a sticker. Find your people. Go live when you both say yes.</strong>
 </p>
 <p align="center">
+    <a href="https://rabbitchat-7a2b1.web.app/"><strong>Open RabbitChat ↗</strong></a> &nbsp;·&nbsp;
     <a href="#why-i-built-rabbitchat">The story</a> &nbsp;·&nbsp;
     <a href="#try-a-call">Run locally</a> &nbsp;·&nbsp;
     <a href="#inside-a-match">Inside a match</a> &nbsp;·&nbsp;
@@ -23,7 +24,9 @@ The first commit was on a Thursday. On Friday I started building video calls. By
 
 In **December 2026**, I rebuilt RabbitChat from scratch as **Sticker Club**. Now two people who choose _Music_ and _Friendship_ can open with _“Live gig or vinyl at home?”_ If one chooses _Dating_ instead, they stay in the queue. Both get to see what they share before agreeing to a call.
 
-> **18+ only** · Real calls require a live camera and both people’s consent. Practice partners and self-declared ages are limited to local development.
+> **Maintenance** · Calls, messaging and sign-in are paused. The [RabbitChat site](https://rabbitchat-7a2b1.web.app/) shows the current status.
+>
+> **Adults only** · Ages are self-declared. A live camera and both people’s consent are required for a call. Practice partners are available only in local development.
 
 ## Try a call
 
@@ -64,4 +67,4 @@ The [local server](scripts/review.ts) serializes requests in memory. The [Fireba
 
 ## Cloud configuration and launch gates
 
-The [operations guide](docs/operations.md#cloud-configuration-and-launch-gates) covers age verification, App Check, TURN, retention and moderation. Public matching needs staging tests and a process for reviewing reports and appeals.
+The [operations guide](docs/operations.md#cloud-configuration-and-launch-gates) covers age declarations, App Check, TURN, retention and moderation. Public matching needs staging tests and a process for reviewing reports and appeals.

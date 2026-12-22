@@ -1,3 +1,4 @@
+import { declareAge, declaredAge } from '../functions/src/adult.ts'
 import { defaults, type Profile, type Search } from '../functions/src/discovery.ts'
 import { social, socialCommand, type Link } from '../functions/src/social.ts'
 import { test } from 'node:test'
@@ -287,4 +288,29 @@ test('profile parsing strips private answers and rejects malformed favourites', 
         f.join('invalid', undefined, { ...card, favourites: ['x'.repeat(80), '', ''] }),
         Invalid,
     )
+})
+
+test('only an explicit adult declaration unlocks matching', () => {
+    for (const age of [17, 18.5, NaN, 121])
+        assert.throws(() => declareAge(undefined, age, true, 100), Invalid)
+    for (const confirmation of [undefined, false, 'true', 1]) {
+        assert.throws(() => declareAge(undefined, 18, confirmation, 100), Invalid)
+    }
+    const record = declareAge(undefined, 18, true, 100)
+    assert.equal(declaredAge(record, 100), 18)
+    assert.equal(declaredAge(undefined, 100), null)
+    assert.equal(declaredAge({ ...record, suspended: true }, 100), null)
+    assert.throws(() => declareAge({ ...record, suspended: true }, 18, true, 101), Invalid)
+})
+
+test('profile edits cannot change or extend a declaration and renewal requires fresh consent', () => {
+    const first = declareAge(undefined, 33, true, 100)
+    const renewal = first.until
+    assert.equal(declareAge(first, 33, false, renewal - 1), first)
+    assert.throws(() => declareAge(first, 34, true, renewal - 1), Invalid)
+    assert.equal(declaredAge(first, renewal), null)
+    assert.throws(() => declareAge(first, 34, false, renewal), Invalid)
+    assert.throws(() => declareAge(first, 21, true, renewal), Invalid)
+    assert.throws(() => declareAge(first, 35, true, renewal), Invalid)
+    assert.equal(declareAge(first, 34, true, renewal).age, 34)
 })
