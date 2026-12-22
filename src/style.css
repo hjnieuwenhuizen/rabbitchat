@@ -579,7 +579,7 @@ aside {
   align-self: end;
   border-radius: 14px 14px 0 14px;
 }
-form {
+form:not(.editor) {
   display: flex;
   border-top: var(--edge);
   align-items: center;
@@ -593,7 +593,7 @@ input {
   flex: 1;
   background: none;
 }
-form button {
+form:not(.editor) button {
   border: var(--edge);
   border-radius: 50%;
   background: var(--red);

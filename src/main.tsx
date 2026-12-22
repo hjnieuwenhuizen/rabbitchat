@@ -14,7 +14,11 @@ import {
   MicOff,
   Flag,
   Ban,
-  Send,
+  SlidersHorizontal,
+  Sun,
+  Moon,
+  ContactRound,
+  Heart,
   SkipForward,
   X,
   PhoneOff,
@@ -23,11 +27,16 @@ import {
 } from 'lucide-react'
 import { topics, reasons, type Topic } from '../functions/src/contracts.ts'
 import { prompt } from './prompts.ts'
-import { local } from './transport.ts'
-import { useRoom } from './useRoom.ts'
+import { Setup, Filters, type Identity, type Preset } from './Setup.tsx'
+import { InCall } from './InCall.tsx'
+import { Contacts } from './Contacts.tsx'
+import { defaults, profile, search, type Search } from '../functions/src/discovery.ts'
+import { local, connect } from './transport.ts'
+import { useRoom, type Options, type End } from './useRoom.ts'
 import '@fontsource/bowlby-one-sc/latin-400.css'
 import '@fontsource-variable/dm-sans'
 import './style.css'
+import './club.css'
 
 function Sticker({ topic }: { topic: Topic }) {
   return (
@@ -68,7 +77,11 @@ function Picker({
   chosen,
   select,
   start,
+  filters,
+  edit,
 }: {
+  filters: Search
+  edit: () => void
   chosen: Topic[]
   select: (next: Topic[]) => void
   start: () => void
@@ -103,6 +116,14 @@ function Picker({
           )
         })}
       </div>
+      <button className="searchBar" onClick={edit} aria-label="Match filters">
+        <SlidersHorizontal /> <b>{filters.goal}</b>
+        <span>
+          {filters.min}
+          {filters.max === 120 ? '+' : '–' + filters.max} · {filters.gender || 'Any gender'}
+        </span>
+        <b>Filters</b>
+      </button>
       <div className="hop">
         <svg
           className="left"
@@ -137,19 +158,29 @@ function Picker({
       <p className="note">
         <ShieldCheck />{' '}
         {chosen.length
-          ? 'Video starts only when you both agree.'
+          ? '18+ · Camera required · Both must agree.'
           : 'Pick at least one sticker to continue.'}
       </p>
     </main>
   )
 }
-function Dialog({ title, children, close }: { title: string; children: ReactNode; close: () => void }) {
+function Dialog({
+  title,
+  children,
+  close,
+  wide = false,
+}: {
+  title: string
+  children: ReactNode
+  close: () => void
+  wide?: boolean
+}) {
   const ref = useRef<HTMLDialogElement>(null)
   useEffect(() => {
     ref.current?.showModal()
   }, [])
   return (
-    <dialog ref={ref} onClose={close} aria-labelledby="dialog-title">
+    <dialog className={wide ? 'wide' : ''} ref={ref} onClose={close} aria-labelledby="dialog-title">
       <button aria-label="Close" className="close" onClick={close}>
         <X />
       </button>
@@ -227,15 +258,8 @@ function Stack({ list }: { list: Topic[] }) {
     </div>
   )
 }
-function Room({
-  chosen,
-  solo,
-  exit,
-}: {
-  chosen: Topic[]
-  solo: boolean
-  exit: (message: string) => void
-}) {
+function Room(props: Options & { answers: string[] }) {
+  const { topics: chosen, solo, reconnect } = props
   const {
     state,
     media,
@@ -245,20 +269,15 @@ function Room({
     busy,
     ready,
     messages,
+    vibe,
     toggle,
     join,
     accept,
     finish,
     send,
-  } = useRoom(chosen, solo, exit)
+  } = useRoom(props)
   const [safety, setSafety] = useState(false)
-  const [draft, setDraft] = useState('')
-  const log = useRef<HTMLDivElement>(null)
   useEffect(() => {
-    if (log.current) log.current.scrollTop = log.current.scrollHeight
-  }, [messages])
-  useEffect(() => {
-    setDraft('')
     setSafety(false)
   }, [state?.id])
   const live = state?.phase === 'live'
@@ -267,9 +286,17 @@ function Room({
       <button className="alt" aria-pressed={!!media.audio} onClick={() => toggle('audio')}>
         {media.audio ? <Mic /> : <MicOff />}Mic {media.audio ? 'on' : 'off'}
       </button>
-      <button className="alt" aria-pressed={!!media.video} onClick={() => toggle('video')}>
-        {media.video ? <Video /> : <VideoOff />}Camera {media.video ? 'on' : 'off'}
-      </button>
+      {state && !solo ? (
+        <button className="alt" onClick={() => finish()}>
+          <VideoOff />
+          {state.phase === 'waiting' ? 'Cancel search' : 'Stop & leave'}
+        </button>
+      ) : (
+        <button className="alt" aria-pressed={!!media.video} onClick={() => toggle('video')}>
+          {media.video ? <Video /> : <VideoOff />}
+          {media.video ? 'Camera on' : 'Start camera'}
+        </button>
+      )}
     </div>
   )
   const back = (
@@ -303,11 +330,11 @@ function Room({
         ) : (
           <>
             <Title accent="check">Quick</Title>
-            <p>Only you can see this preview. You can also chat with both devices off.</p>
+            <p>Start your camera to join. This preview stays private until you both accept.</p>
             <Self track={media.video} />
             {devices}
-            <button className="go" onClick={join}>
-              Join queue <Shuffle />
+            <button className="go" disabled={!media.video} onClick={join}>
+              {reconnect ? 'Start private room' : 'Join queue'} <Shuffle />
             </button>
             {local && <p className="note">Local queue · Open another tab to match on this device.</p>}
             {back}
@@ -319,31 +346,40 @@ function Room({
           <div className="search">
             <Stack list={chosen} />
           </div>
-          <p role="status">Looking for someone who shares at least one sticker.</p>
-          {local && <p className="note">Local queue · Pick a matching sticker in a second tab.</p>}
+          <p role="status">
+            {reconnect
+              ? 'Waiting for your connection to join the private room.'
+              : 'Looking for a ' + props.search.goal.toLowerCase() + ' match with a shared sticker.'}
+          </p>
+          {local && !reconnect && (
+            <p className="note">Local queue · Pick a matching sticker in a second tab.</p>
+          )}
           {devices}
-          <button className="alt" onClick={() => finish()}>
-            <X />
-            Cancel search
-          </button>
         </>
       )}
       {state?.phase === 'found' && (
         <>
           <Title accent={state.other + '!'}>Meet</Title>
           <p>{solo ? 'Practice with a simulated partner.' : 'Here’s what you have in common.'}</p>
+          {state.card && (
+            <div className="matchFacts">
+              {[state.card.age, state.card.gender, state.card.pronouns, state.goal]
+                .filter((v) => v && v !== 'Prefer not to say')
+                .join(' · ')}
+            </div>
+          )}
           <Stack list={state.shared} />
           <div className="prompt">{prompt[state.shared[0]]}</div>
           {!solo && devices}
           <div className="row">
-            {next}
+            {!reconnect && next}
             <button className="go" disabled={busy || state.accepted} onClick={accept}>
               {state.accepted ? 'Waiting for them…' : 'Join call'}
               <ArrowRight />
             </button>
           </div>
           <p className="note" role="status">
-            <ShieldCheck /> {solo ? 'Camera and mic off · ' : ''}
+            <ShieldCheck /> {solo ? 'Simulated video · ' : 'Camera ready · '}
             {Math.min(seconds, 45)}s to join
           </p>
           {back}
@@ -366,40 +402,24 @@ function Room({
               {!ready && <strong>Connecting…</strong>}
               <Self track={media.video} />
             </div>
-            <aside>
-              <div className="log" ref={log} role="log" aria-label="Conversation">
-                <div className="ice">
-                  <Sticker topic={state.shared[0]} />
-                  {solo ? 'Practice with ' + state.other : prompt[state.shared[0]]}
-                </div>
-                {messages.map((message, i) => (
-                  <div key={i} className={message.mine ? 'mine bubble' : 'bubble'}>
-                    {message.text}
-                  </div>
-                ))}
-              </div>
-              <form
-                onSubmit={(e) => {
-                  e.preventDefault()
-                  if (send(draft.trim())) setDraft('')
-                }}
-              >
-                <input
-                  maxLength={400}
-                  aria-label="Message"
-                  placeholder="Say something…"
-                  value={draft}
-                  onChange={(e) => setDraft(e.target.value)}
-                />
-                <button aria-label="Send message" disabled={!ready || !draft.trim()}>
-                  <Send />
-                </button>
-              </form>
-            </aside>
+            <InCall
+              vibe={reconnect ? undefined : vibe}
+              state={state}
+              messages={messages}
+              ready={ready}
+              send={send}
+              answers={props.answers}
+            />
           </div>
           <div className="row controls">
-            {devices}
-            {next}
+            {solo ? (
+              devices
+            ) : (
+              <button className="alt" aria-pressed={!!media.audio} onClick={() => toggle('audio')}>
+                {media.audio ? <Mic /> : <MicOff />}Mic {media.audio ? 'on' : 'off'}
+              </button>
+            )}
+            {!reconnect && next}
             {leave}
           </div>
           <button className="plain" onClick={() => setSafety(true)}>
@@ -414,7 +434,7 @@ function Room({
                   ? 'Practice only. No reports will be sent.'
                   : local
                     ? 'Local reports stay in memory until the review server stops.'
-                    : 'Reports include the room, guest IDs and reason. Blocks apply to this guest session.'}
+                    : 'Reports include the room, guest IDs and reason. Underage reports suspend matching for review.'}
               </p>
               {reasons.map((r) => (
                 <button className="report" key={r} onClick={() => finish(r)}>
@@ -434,11 +454,70 @@ function Room({
   )
 }
 
+type Mode = 'home' | 'solo' | 'queue'
+type Popup = 'card' | 'filters' | 'help' | 'contacts'
+interface Settings {
+  identity?: Identity
+  filters: Search
+  presets: Preset[]
+  chosen: Topic[]
+}
+function restore(): Settings {
+  const initial: Settings = { filters: defaults, presets: [], chosen: ['Music', 'Art'] }
+  try {
+    const saved = JSON.parse(sessionStorage.getItem('rc-settings') ?? 'null') as Settings | null
+    if (saved && saved.chosen.every((t) => topics.includes(t)) && saved.chosen.length <= 5) {
+      if (saved.identity) profile(saved.identity.profile)
+      search(saved.filters)
+      return saved
+    }
+  } catch {}
+  return initial
+}
 function App() {
-  const [chosen, select] = useState<Topic[]>(['Music', 'Art'])
-  const [mode, setMode] = useState<'home' | 'solo' | 'queue'>('home')
-  const [help, setHelp] = useState(false)
+  const [settings, change] = useState(restore)
+  const { identity, chosen, filters, presets } = settings
+  const [mode, setMode] = useState<Mode>('home')
+  const [pending, route] = useState<Mode>('home')
+  const [reconnect, direct] = useState<string>()
+  const [end, ended] = useState<End>()
+  const [popup, open] = useState<Popup>()
+  const [dark, theme] = useState(() => localStorage.getItem('rc-theme') === 'dark')
   const [notice, setNotice] = useState('')
+  const close = () => {
+    open(undefined)
+    route('home')
+    ended(undefined)
+  }
+  function edit(fields: Partial<Settings>) {
+    const next = { ...settings, ...fields }
+    sessionStorage.setItem('rc-settings', JSON.stringify(next))
+    change(next)
+  }
+  function start(next: Mode) {
+    if (!identity) {
+      route(next)
+      open('card')
+      return
+    }
+    setMode(next)
+  }
+  function back(message: string, after?: End) {
+    setMode('home')
+    direct(undefined)
+    close()
+    if (after) {
+      ended({ ...after, note: message })
+      open('contacts')
+    } else setNotice(message)
+  }
+  useEffect(() => {
+    document.documentElement.dataset.theme = dark ? 'dark' : 'light'
+    document
+      .querySelector('meta[name="theme-color"]')
+      ?.setAttribute('content', dark ? '#181626' : '#fffaeb')
+    localStorage.setItem('rc-theme', dark ? 'dark' : 'light')
+  }, [dark])
   useEffect(() => {
     window.scrollTo(0, 0)
     if (!notice) return
@@ -454,16 +533,34 @@ function App() {
         </div>
         <nav>
           {mode === 'home' ? (
-            <button className="practice" disabled={!chosen.length} onClick={() => setMode('solo')}>
-              <Play />
-              Try solo
-            </button>
+            <>
+              <button className="plain" aria-label="My Rabbit Card" onClick={() => open('card')}>
+                <ContactRound />
+                <span>{identity?.profile.name ?? 'My card'}</span>
+              </button>
+              {identity && (
+                <button className="plain" aria-label="Connections" onClick={() => open('contacts')}>
+                  <Heart />
+                  <span>Connections</span>
+                </button>
+              )}
+              <button className="practice" disabled={!chosen.length} onClick={() => start('solo')}>
+                <Play />
+                Try solo
+              </button>
+            </>
           ) : (
-            <b className="mode">{mode === 'solo' ? 'Practice' : local ? 'Local queue' : 'Guest'}</b>
+            <b className="mode">{mode === 'solo' ? 'Practice' : local ? 'Local · 18+' : '18+'}</b>
           )}
-          <button className="plain" aria-label="How it works" onClick={() => setHelp(true)}>
+          <button
+            className="plain theme"
+            aria-label={dark ? 'Light mode' : 'Dark mode'}
+            onClick={() => theme(!dark)}
+          >
+            {dark ? <Sun /> : <Moon />}
+          </button>
+          <button className="plain" aria-label="How it works" onClick={() => open('help')}>
             <CircleHelp />
-            <span>How it works</span>
           </button>
         </nav>
       </header>
@@ -472,32 +569,93 @@ function App() {
           {notice}
         </div>
       )}
-      {mode === 'home' ? (
-        <Picker chosen={chosen} select={select} start={() => setMode('queue')} />
+      {mode === 'home' || !identity ? (
+        <Picker
+          chosen={chosen}
+          filters={filters}
+          edit={() => open('filters')}
+          select={(chosen) => edit({ chosen })}
+          start={() => start('queue')}
+        />
       ) : (
         <Room
-          chosen={chosen}
+          topics={chosen}
+          profile={identity.profile}
+          answers={identity.answers}
+          search={filters}
+          reconnect={reconnect}
           solo={mode === 'solo'}
-          exit={(message) => {
-            setNotice(message)
-            setMode('home')
-          }}
+          exit={back}
         />
       )}
-      {help && (
-        <Dialog title="How it works" close={() => setHelp(false)}>
+      {popup === 'card' && (
+        <Dialog wide title="My Rabbit Card" close={close}>
+          <Setup
+            identity={identity}
+            topic={chosen[0]}
+            signout={async () => {
+              await (await connect()).logout()
+              sessionStorage.removeItem('rc-settings')
+              location.reload()
+            }}
+            save={(identity) => {
+              edit({ identity })
+              setMode(pending)
+              close()
+            }}
+          />
+        </Dialog>
+      )}
+      {popup === 'filters' && (
+        <Dialog wide title="Find my people" close={close}>
+          <Filters
+            initial={filters}
+            topics={chosen}
+            presets={presets}
+            savePresets={(presets) => edit({ presets })}
+            apply={(filters, chosen) => {
+              edit({ filters, chosen })
+              close()
+            }}
+          />
+        </Dialog>
+      )}
+      {popup === 'contacts' && (
+        <Dialog title={end ? 'Meet again?' : 'Connections'} close={close}>
+          <Contacts
+            end={end}
+            close={close}
+            call={(c) => {
+              close()
+              edit({ chosen: c.shared })
+              direct(c.room)
+              setMode('queue')
+            }}
+          />
+        </Dialog>
+      )}
+      {popup === 'help' && (
+        <Dialog title="How it works" close={close}>
           <ol>
             <li>
-              Pick up to five interests. We randomly pair you with someone who shares at least one.
+              Adults only. Set up your card and pick up to five interests. Filters apply both ways.
             </li>
-            <li>Preview your devices. Both of you must accept before the call starts.</li>
             <li>
-              Use Next to search again or Leave to stop. Keep personal details private. You can block or
-              report during a call.
+              Preview your camera. Video starts after both agree. Stopping video ends the call. Mic is
+              optional.
+            </li>
+            <li>
+              Use Card to request a sticker or Play for a game. Only share what you’re comfortable
+              showing. Someone can record a call.
+            </li>
+            <li>
+              Leave to decide whether to reconnect. You can report people from Connections for 24 hours
+              after a call.
             </li>
           </ol>
-          <p>Try solo pairs you with a scripted rabbit inside this tab. Calls last up to 15 minutes.</p>
-          <button className="go" onClick={() => setHelp(false)}>
+          <p>Try solo uses two animated video feeds in this tab. Calls last up to 15 minutes.</p>
+          {local && <p>Local review only. Ages are self-declared. Use separate tabs for two guests.</p>}
+          <button className="go" onClick={close}>
             Got it <Check />
           </button>
         </Dialog>
@@ -505,5 +663,4 @@ function App() {
     </>
   )
 }
-
 createRoot(document.getElementById('root')!).render(<App />)

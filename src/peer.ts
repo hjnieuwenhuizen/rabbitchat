@@ -1,3 +1,4 @@
+import { decode, type Packet } from './conversation.ts'
 import { avatar } from './avatar.ts'
 
 export interface Media {
@@ -38,6 +39,15 @@ export class Peer {
   private media: Media = { video: null, audio: null }
   private channel?: RTCDataChannel
   private closed = false
+  private videoTimer?: number
+  private connected = false
+  private videoLive = false
+  private checkReady() {
+    if (this.connected || this.closed || !this.videoLive || this.channel?.readyState !== 'open') return
+    clearTimeout(this.timeout)
+    this.connected = true
+    this.events.ready()
+  }
   private received = false
   private timeout: number
   private disconnect?: number
@@ -53,7 +63,24 @@ export class Peer {
       pc.addTransceiver('video', { direction: 'sendrecv' })
       pc.addTransceiver('audio', { direction: 'sendrecv' })
     }
-    pc.ontrack = (e) => this.remote.addTrack(e.track)
+    pc.ontrack = ({ track }) => {
+      this.remote.addTrack(track)
+      if (track.kind !== 'video') return
+      track.onended = this.fail
+      track.onmute = () => {
+        this.videoLive = false
+        this.videoTimer = window.setTimeout(this.fail, 4500)
+      }
+      track.onunmute = () => {
+        clearTimeout(this.videoTimer)
+        this.videoLive = true
+        this.checkReady()
+      }
+      if (!track.muted) {
+        this.videoLive = true
+        this.checkReady()
+      }
+    }
     pc.onconnectionstatechange = () => {
       clearTimeout(this.disconnect)
       if (pc.connectionState === 'disconnected') this.disconnect = window.setTimeout(this.fail, 8000)
@@ -68,13 +95,11 @@ export class Peer {
   }
   private setup(channel: RTCDataChannel) {
     this.channel = channel
-    channel.onopen = () => {
-      clearTimeout(this.timeout)
-      if (!this.closed) this.events.ready()
-    }
+    channel.onopen = () => this.checkReady()
     channel.onclose = this.fail
     channel.onmessage = (e) => {
-      if (!this.closed && typeof e.data === 'string' && e.data.length <= 400) this.events.receive(e.data)
+      if (!this.closed && typeof e.data === 'string' && e.data.length <= 3000)
+        this.events.receive(e.data)
     }
   }
   send(text: string): boolean {
@@ -119,6 +144,7 @@ export class Peer {
   }
   close(): void {
     this.closed = true
+    clearTimeout(this.videoTimer)
     clearTimeout(this.timeout)
     clearTimeout(this.disconnect)
     this.channel?.close()
@@ -135,7 +161,7 @@ export function practice(
   const bunny = avatar(true)
   const peer = new Peer(true, undefined, { ...events, signal: (sdp) => bot.receive(sdp) })
   const answers = [
-    'I’m a practice rabbit. Try switching your mic or camera on and off.',
+    'I’m a practice rabbit. Open my card and ask me to peel a sticker.',
     'Try Next to hop into another practice call.',
     'Ready for a real chat? Leave and choose Let’s hop in.',
   ]
@@ -144,10 +170,25 @@ export function practice(
     signal: (sdp) => peer.receive(sdp),
     failed: events.failed,
     ready: () => {
-      bot.send(question)
+      bot.send(JSON.stringify({ kind: 'text', text: question }))
     },
-    receive: () => {
-      bot.send(answers[i++ % answers.length])
+    receive: (wire) => {
+      const p = decode(wire)
+      if (!p) return
+      const reply = (packet: Packet) => bot.send(JSON.stringify(packet))
+      if (p.kind === 'ask')
+        reply({
+          kind: 'share',
+          index: p.index,
+          text: [
+            'Building tiny synths out of fruit.',
+            'Kyoto in the rain.',
+            'I can juggle three carrots.',
+          ][p.index],
+        })
+      if (p.kind === 'pick') reply({ kind: 'pick', index: p.index, value: p.index % 2 })
+      if (p.kind === 'quiz') reply({ kind: 'guess', value: 1 })
+      if (p.kind === 'text') reply({ kind: 'text', text: answers[i++ % answers.length] })
     },
   })
   void bot

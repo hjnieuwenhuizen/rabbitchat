@@ -1,3 +1,4 @@
+import { social, socialCommand, type Link } from '../functions/src/social.ts'
 import { createServer } from 'vite'
 import { createHash } from 'node:crypto'
 import { execute, parse, Invalid, type Ticket, type Store } from '../functions/src/session.ts'
@@ -6,7 +7,27 @@ const memory = new Map<string, Ticket>()
 const blocked = new Set<string>()
 const reports = new Map<string, { subject: string; reporter: string; reason: string }>()
 const key = (a: string, b: string) => [a, b].sort().join(':')
+const links = new Map<string, Map<string, Link>>()
+const suspended = new Set<string>()
 const store: Store = {
+  async list(id) {
+    return structuredClone(
+      [...(links.get(id)?.values() ?? [])].sort((a, b) => b.time - a.time).slice(0, 40),
+    )
+  },
+  async link(id, room) {
+    return structuredClone(links.get(id)?.get(room))
+  },
+  save(id, link) {
+    if (!links.has(id)) links.set(id, new Map())
+    links.get(id)!.set(link.room, structuredClone(link))
+  },
+  remove(id, room) {
+    links.get(id)?.delete(room)
+  },
+  async suspended(id) {
+    return suspended.has(id)
+  },
   async read(id) {
     return structuredClone(memory.get(id))
   },
@@ -24,6 +45,7 @@ const store: Store = {
     blocked.add(key(a, b))
   },
   report(a, b, room, reason) {
+    if (reason === 'Possibly under 18') suspended.add(b)
     reports.set(key(a, room), { reporter: a, subject: b, reason })
   },
   write(t) {
@@ -68,6 +90,17 @@ const server = await createServer({
             const input = JSON.parse(body)
             if (input.type === 'read') {
               res.end(JSON.stringify(memory.get(uid)?.state ?? null))
+              return
+            }
+            if (input.type === 'social') {
+              const action = socialCommand(input.action)
+              const job = tail.then(async () => {
+                if (suspended.has(uid) && action.type !== 'remove')
+                  throw new Invalid('Account unavailable')
+                return social(store, uid, action, Date.now())
+              })
+              tail = job.catch(() => {})
+              res.end(JSON.stringify(await job))
               return
             }
             const cmd = parse(input)

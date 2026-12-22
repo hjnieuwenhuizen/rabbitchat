@@ -1,10 +1,11 @@
+import type { Profile } from '../functions/src/discovery.ts'
 import { initializeApp, getApps } from 'firebase/app'
 import { initializeAppCheck, ReCaptchaEnterpriseProvider } from 'firebase/app-check'
-import { initializeAuth, inMemoryPersistence, signInAnonymously } from 'firebase/auth'
+import { getAuth, GoogleAuthProvider, signInWithPopup, signOut } from 'firebase/auth'
 import { getFirestore, doc, onSnapshot } from 'firebase/firestore'
 import { getFunctions, httpsCallable } from 'firebase/functions'
-import type { Command, Session } from '../functions/src/contracts.ts'
-import type { Reply, Transport } from './transport.ts'
+import type { Command, Session, Contact, SocialCommand } from '../functions/src/contracts.ts'
+import type { Reply, Transport, Verification } from './transport.ts'
 
 let initialized = false
 export async function firebase(): Promise<Transport> {
@@ -22,13 +23,38 @@ export async function firebase(): Promise<Transport> {
       isTokenAutoRefreshEnabled: true,
     })
   initialized = true
-  const auth = initializeAuth(app, { persistence: inMemoryPersistence })
-  const { user } = await signInAnonymously(auth)
+  const auth = getAuth(app)
+  await auth.authStateReady()
+  const user =
+    auth.currentUser && !auth.currentUser.isAnonymous
+      ? auth.currentUser
+      : (await signInWithPopup(auth, new GoogleAuthProvider())).user
+  const service = getFunctions(app, 'europe-west1')
+  const account = httpsCallable<{ type: 'profile'; card: Profile | null }, { card: Profile | null }>(
+    service,
+    'session',
+  )
+  const verify = httpsCallable<{ start: boolean }, Verification>(service, 'verifyAdult')
+  const social = httpsCallable<{ type: 'social'; action: SocialCommand }, { contacts: Contact[] }>(
+    service,
+    'session',
+  )
   const ref = doc(getFirestore(app), 'sessions', user.uid)
   const call = httpsCallable<Command, Reply>(getFunctions(app, 'europe-west1'), 'session', {
     timeout: 15000,
   })
   return {
+    uid: user.uid,
+    async card(card) {
+      return (await account({ type: 'profile', card: card ?? null })).data.card
+    },
+    logout: () => signOut(auth),
+    async verify(start) {
+      return (await verify({ start })).data
+    },
+    async social(action) {
+      return (await social({ type: 'social', action })).data.contacts
+    },
     async send(cmd) {
       return (await call(cmd)).data
     },

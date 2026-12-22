@@ -1,53 +1,47 @@
 # RabbitChat · Sticker Club
 
-Pick up to five illustrated interests. Meet a random guest who shares at least one. Both guests see their common stickers and decide whether to start a one-to-one WebRTC call.
+An 18+ one-to-one video chat prototype for friendship, dating and shared interests. The app requires an active camera for real calls. Both people approve the match before WebRTC starts. Microphone use is optional.
 
-## Review locally
+## Local review
 
-Use Node 24. No cloud credentials are required.
+Use Node 24 and run the following commands.
 
 ```sh
 npm ci
 npm run review
 ```
 
-Open [RabbitChat](http://127.0.0.1:4181/). The review server binds to loopback and uses an in-memory queue. Restart it after source changes.
+Open [RabbitChat](http://127.0.0.1:4181/). The server binds to loopback. Restart it after source changes.
 
-- **Try solo** connects a second WebRTC peer in the same tab. The rabbit sends scripted messages and cycles through your stickers on **Next**. No other user joins.
-- **Let’s hop in** opens your device preview. Open a second tab, pick at least one overlapping sticker, then join the queue in both tabs. Accept in one to test the consent gate. Accept in both to start. Keep the mics muted on a shared device to avoid feedback.
-- **Next** closes the call, releases devices and queues you again. A pair cannot rematch for 60 seconds. Open a third tab to try an immediate new match.
-- **Block or report** ends the call. Reports and blocks in local review are held in server memory. A reload creates a new guest identity.
+1. Open **My card**. Use a fictional adult profile. Local age entry only exercises validation and does not verify anyone. The local review must stay on your device.
+2. Pick one to five stickers. Open **Filters** to set an intention, an age range and required or preferred criteria. Saved searches include the selected stickers. Settings, private answers and local guest identity last for the browser tab. The theme persists on this device.
+3. **Try solo** connects two animated WebRTC video streams in the same tab. The scripted partner responds to messages, games and sticker requests. Practice never enters the queue or creates connections.
+4. For a real local call, open separate tabs with compatible profiles and at least one overlapping sticker. Choose **Let’s hop in**, start both cameras, join the queue, then accept in both tabs. Some devices allow only one tab to capture the camera. Keep mics muted on a shared device.
+5. During the call, **Chat** sends text. **Card** shows the complete shared profile, private vibe check, common interests and sticker requests. **Play** includes prompts, This or That and Two Truths and a Lie. A private answer is sent only when its author shares it. A game choice is hidden by the UI until both pick, but is transmitted immediately.
+6. **Next** drops the current peer and starts another search with the camera preview active and mic off. **Leave** releases devices. **Keep in touch** unlocks follow-up messaging only when both choose it within 24 hours. Both participants select **Video call** from the same connection to reconnect. Reports and blocks are available during a call and from Connections.
 
-Camera and mic start off. An animated rabbit supplies a video track when the camera is off. Chat uses a WebRTC data channel, with a maximum of 400 characters per message and 50 messages in UI memory. The application does not record media or store chat transcripts. A participant can still record their own screen.
+Local matching, messages, blocks and reports are in memory and reset when the server stops. A fresh guest tab can bypass local blocks. This mode is for trusted testing only.
 
-## Implementation
+## Matching and storage
 
-The React client in `src/` uses the same session commands against the loopback server and the Firebase callable. The local transport polls for changes. The cloud transport subscribes to the user's own Firestore session and uses relay-only ICE. Direct connections are reserved for local testing and the in-tab practice partner.
+The React client and the Node review server share the session contracts with Firebase Functions. The local server serializes transitions. The cloud adapter uses Firestore transactions and a private session listener per account. Cloud calls use relay-only ICE.
 
-`functions/src/session.ts` owns validation, matching, consent and signalling. A Firestore transaction claims both tickets and publishes a private session view for each user. The review server serializes the same transitions in memory. Attempt IDs reject stale commands. Revisions prevent delayed responses rolling the client back.
+- Random matches require a common sticker, compatible intent, both age ranges and every required filter. Dating requires both users to choose Dating. Surprise me covers non-dating modes. Country and language use case-insensitive exact matches. The server randomly chooses among the highest preference scores in a bounded set of 24 candidates.
+- An active ticket has a 45-second lease renewed every 15 seconds. Matches have 45 seconds for mutual consent. Calls have a 15-minute client limit. A recent match is excluded from the random pool for 60 seconds.
+- Only an alias, age, gender, pronouns, mutual interests and agreed intention appear before consent. Full profiles become available upon mutual acceptance. Filter preferences and private sticker drafts are omitted from the paired profile.
+- In-call text uses the peer data channel. Each client retains 50 events in memory. RabbitChat does not record video. Participants can independently record a screen or send a virtual camera feed.
+- Cloud profiles persist under the authenticated account. Recent encounter records expire after 24 hours without mutual opt-in. The UI shows the 40 most recently active records. Connected conversations retain the last 30 follow-up messages per participant copy in Firestore. These are distinct from the in-call chat.
+- Session and ticket TTLs target two minutes after expiry. Deletion is asynchronous. Firestore rules deny client writes and restrict session reads to the owner. Contact access runs through the callable.
 
-| Limit | Behavior |
-| --- | --- |
-| Queue | 45-second lease, renewed every 15 seconds |
-| Matching | Random among eligible candidates, up to 24 waiting tickets per Firestore lookup |
-| Consent | Both guests must accept within 45 seconds |
-| Call | 15 minutes in the client, one SDP exchange per room |
-| Cleanup | End clears SDP. Firestore TTL targets two minutes after expiry. Deletion is asynchronous. |
+Run the focused matcher spec with `node --test tests/session.test.ts`. The repository workflow handles broader type checks and builds.
 
-Run `node --test tests/session.test.ts` for the matcher spec. GitHub Actions checks client types, builds the Vite bundle and compiles the callable on Node 22.
+## Cloud configuration and launch gates
 
-## Firebase staging
+Cloud matching defaults to disabled. This repository does not provision infrastructure, enable billing or supply credentials.
 
-Cloud matching defaults to disabled. Use an isolated staging project and restrict access to testers before enabling it.
-
-1. Configure Firebase Authentication with anonymous sign-in, Firestore, Hosting and App Check with reCAPTCHA Enterprise. Register the web app and put its public settings in a local `.env.local` following `.env.example`. Setting the project ID selects cloud matching even in the review server.
-2. Install the Functions dependencies with `npm ci --prefix functions`. Configure the Cloudflare TURN key ID and API token as Functions secrets named `TURN_KEY_ID` and `TURN_KEY_TOKEN`. Never put TURN secrets in Vite variables.
-3. Use the Firebase CLI with an explicit staging project. Deploy the Firestore rules and indexes, verify TTL policies and wait for indexes. Build the client in CI and deploy Hosting and Functions. The function runs in europe-west1. Set the function parameter `MATCHING_ENABLED=true` only for a controlled test, then redeploy Functions. Setting it to false pauses new matches and credential issuance. Active media can continue.
-4. Test App Check, cross-user read denial, concurrent joins, browser permission denial, relay-only calls across networks, lost connectivity and report handling before release.
-
-## Limits before public access
-
-- Guest identities reset on reload. Blocks cover the current guest IDs only. Add durable abuse prevention, an eligibility policy, report review and a retention policy for reports and blocks before opening the queue.
-- TURN bandwidth, Firestore operations and callable usage incur costs. Configure quotas, alerts and application-level rate limits first. A three-instance cap and one short-lived TURN credential per participant per call do not cap spending.
-- Firestore samples a bounded pool. High contention and many blocked candidates can delay matching. Measure contention and wait times before expanding the pool.
-- Relay failures end the call. There is no automatic ICE restart. Call duration relies on the client and short-lived credentials. The local review server is for trusted tabs on one device only.
+- Use an isolated Firebase project with Google sign-in, authorized domains, Firestore, Hosting and App Check with reCAPTCHA Enterprise. Set the public web settings from `.env.example` in a local ignored environment file. A project ID selects the cloud transport even during local development.
+- Use Functions secrets `TURN_KEY_ID` and `TURN_KEY_TOKEN` for Cloudflare TURN. Configure `IDENTITY_KEY` for [Stripe Identity verification sessions](https://docs.stripe.com/identity/verification-sessions) with permission to [read the verified date of birth](https://docs.stripe.com/identity/access-verification-results). Set the Functions parameter `IDENTITY_RETURN_URL` to the approved HTTPS app URL. Never put provider secrets into Vite variables.
+- The optional cloud flow uses a hosted document and matching selfie check. Sign back in through My card and check status after returning. The server looks up the session bound to the account, rejects test-mode results, calculates age in UTC and stores an age snapshot for 90 days. The snapshot can lag a birthday. The app does not persist identity documents, selfies or birth dates. Review provider retention and privacy terms before use. A live verification can incur charges.
+- Deploy rules and indexes, verify TTL policies, and deploy the client and Functions from CI with an explicit project. The function runs in europe-west1 on Node 22. Enable the parameter `MATCHING_ENABLED` only in a controlled environment after configuring the providers. Pausing matching prevents new credentials but cannot disconnect an established peer connection.
+- A suspected-underage report suspends future matching for the reported account. Establish human review, appeal, abuse prevention, retention and deletion workflows before public access. An unreviewed report can be false. Add rate limits, budget controls and safeguards against repeat signups. No automatic media moderation is provided.
+- Before public launch, exercise age verification, rules, App Check, simultaneous joins, relay failures, physical camera loss and cross-network calls in staging. Assess jurisdiction-specific obligations and provider eligibility. Local synthetic tests cannot establish production safety.
