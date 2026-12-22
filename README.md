@@ -8,7 +8,7 @@
 <p align="center">
     <a href="https://rabbitchat-7a2b1.web.app/"><strong>Open RabbitChat ↗</strong></a> &nbsp;·&nbsp;
     <a href="#why-i-built-rabbitchat">The story</a> &nbsp;·&nbsp;
-    <a href="#try-a-call">Run locally</a> &nbsp;·&nbsp;
+    <a href="#try-a-call">Try a call</a> &nbsp;·&nbsp;
     <a href="#inside-a-match">Inside a match</a> &nbsp;·&nbsp;
     <a href="docs/operations.md">Setup &amp; privacy</a> &nbsp;·&nbsp;
     <a href="https://github.com/hjnieuwenhuizen/rabbitchat/actions/workflows/check.yml">CI</a>
@@ -24,11 +24,17 @@ The first commit was on a Thursday. On Friday I started building video calls. By
 
 In **December 2026**, I rebuilt RabbitChat from scratch as **Sticker Club**. Now two people who choose _Music_ and _Friendship_ can open with _“Live gig or vinyl at home?”_ If one chooses _Dating_ instead, they stay in the queue. Both get to see what they share before agreeing to a call.
 
-> **Maintenance** · Calls, messaging and sign-in are paused. The [RabbitChat site](https://rabbitchat-7a2b1.web.app/) shows the current status.
->
 > **Adults only** · Ages are self-declared. A live camera and both people’s consent are required for a call. Practice partners are available only in local development.
 
 ## Try a call
+
+1. [Open RabbitChat](https://rabbitchat-7a2b1.web.app/), sign in with Google from **My card**, and confirm your age.
+2. Choose up to five stickers, set your filters and select **Let’s hop in**. Start your camera and join the queue.
+3. When someone compatible is waiting, review your shared stickers. Select **Join call** if you want to talk. Video starts once both of you accept.
+
+The queue waits for another person who meets your criteria. If you’re trying it with a friend, use separate accounts, choose a common sticker and make sure both sets of filters agree.
+
+## Run locally
 
 For local development, use a fictional adult profile and keep the review server on your own device. With **Node.js 24** and a fresh checkout, run
 
