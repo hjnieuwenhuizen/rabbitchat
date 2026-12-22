@@ -1,21 +1,21 @@
 {
-  "indexes": [
-    {
-      "collectionGroup": "tickets",
-      "queryScope": "COLLECTION",
-      "fields": [
-        { "fieldPath": "interests", "arrayConfig": "CONTAINS" },
-        { "fieldPath": "state.phase", "order": "ASCENDING" },
-        { "fieldPath": "state.expires", "order": "ASCENDING" }
-      ]
-    }
-  ],
-  "fieldOverrides": [
-    { "collectionGroup": "connections", "fieldPath": "ttl", "ttl": true, "indexes": [] },
-    { "collectionGroup": "connections", "fieldPath": "messages", "indexes": [] },
-    { "collectionGroup": "tickets", "fieldPath": "ttl", "ttl": true, "indexes": [] },
-    { "collectionGroup": "sessions", "fieldPath": "ttl", "ttl": true, "indexes": [] },
-    { "collectionGroup": "sessions", "fieldPath": "remoteSDP", "indexes": [] },
-    { "collectionGroup": "tickets", "fieldPath": "state.remoteSDP", "indexes": [] }
-  ]
+    "indexes": [
+        {
+            "collectionGroup": "tickets",
+            "queryScope": "COLLECTION",
+            "fields": [
+                { "fieldPath": "interests", "arrayConfig": "CONTAINS" },
+                { "fieldPath": "state.phase", "order": "ASCENDING" },
+                { "fieldPath": "state.expires", "order": "ASCENDING" }
+            ]
+        }
+    ],
+    "fieldOverrides": [
+        { "collectionGroup": "connections", "fieldPath": "ttl", "ttl": true, "indexes": [] },
+        { "collectionGroup": "connections", "fieldPath": "messages", "indexes": [] },
+        { "collectionGroup": "tickets", "fieldPath": "ttl", "ttl": true, "indexes": [] },
+        { "collectionGroup": "sessions", "fieldPath": "ttl", "ttl": true, "indexes": [] },
+        { "collectionGroup": "sessions", "fieldPath": "remoteSDP", "indexes": [] },
+        { "collectionGroup": "tickets", "fieldPath": "state.remoteSDP", "indexes": [] }
+    ]
 }
