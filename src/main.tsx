@@ -124,14 +124,16 @@ function App() {
                                     <span>Connections</span>
                                 </button>
                             )}
-                            <button
-                                className="practice"
-                                disabled={!chosen.length}
-                                onClick={() => start('solo')}
-                            >
-                                <Play />
-                                Try solo
-                            </button>
+                            {local && (
+                                <button
+                                    className="practice"
+                                    disabled={!chosen.length}
+                                    onClick={() => start('solo')}
+                                >
+                                    <Play />
+                                    Try solo
+                                </button>
+                            )}
                         </>
                     ) : (
                         <b className="mode">
@@ -170,7 +172,7 @@ function App() {
                     answers={identity.answers}
                     search={filters}
                     reconnect={reconnect}
-                    solo={mode === 'solo'}
+                    solo={local && mode === 'solo'}
                     exit={back}
                 />
             )}
@@ -240,12 +242,11 @@ function App() {
                             for 24 hours after a call.
                         </li>
                     </ol>
-                    <p>
-                        Try solo uses two animated video feeds in this tab. Calls last up to 15 minutes.
-                    </p>
+                    <p>Calls last up to 15 minutes.</p>
                     {local && (
                         <p>
-                            Local review only. Ages are self-declared. Use separate tabs for two guests.
+                            Local review only. Ages are self-declared. Use two tabs for two guests or Try
+                            solo for two animated video feeds.
                         </p>
                     )}
                     <button className="go" onClick={close}>

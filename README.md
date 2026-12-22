@@ -6,21 +6,28 @@
     <strong>Pick a sticker. Find your people. Go live when you both say yes.</strong>
 </p>
 <p align="center">
-    <a href="#try-a-call">Try a call</a> &nbsp;·&nbsp;
+    <a href="#why-i-built-rabbitchat">The story</a> &nbsp;·&nbsp;
+    <a href="#try-a-call">Run locally</a> &nbsp;·&nbsp;
     <a href="#inside-a-match">Inside a match</a> &nbsp;·&nbsp;
     <a href="docs/operations.md">Setup &amp; privacy</a> &nbsp;·&nbsp;
     <a href="https://github.com/hjnieuwenhuizen/rabbitchat/actions/workflows/check.yml">CI</a>
 </p>
 
-I built the first RabbitChat in 2020. Coming back to it, I wanted to fix the first ten seconds of a random video call. What do you say to someone you know nothing about?
+## Why I built RabbitChat
 
-In **Sticker Club**, two people who pick **Music** can start with _“Live gig or vinyl at home?”_ They can also tell RabbitChat what they want from the conversation. If one person wants a date and the other wants a friend, they stay in the queue.
+I started RabbitChat on **13 August 2020**, during the COVID-19 pandemic. I wanted to build an alternative to Omegle where people could say what they were looking for before the camera came on. It could be a friend, a date or just someone to talk music with.
 
-> **18+ prototype** · Cloud matching is off by default. Local review uses self-declared ages. Keep it on your device and use fictional profiles.
+The idea was **video roulette with filters**. You’d still meet someone at random, but you’d already have a reason to talk.
+
+The first commit was on a Thursday. On Friday I started building video calls. By Sunday, 16 August, the filter screen had a heading and a single **Start** button. I tagged version 1.3.0 on 24 August. That first app ran on React, Redux, Node.js and Firebase.
+
+In **December 2026**, I rebuilt RabbitChat from scratch as **Sticker Club**. Now two people who choose _Music_ and _Friendship_ can open with _“Live gig or vinyl at home?”_ If one chooses _Dating_ instead, they stay in the queue. Both get to see what they share before agreeing to a call.
+
+> **18+ only** · Real calls require a live camera and both people’s consent. Practice partners and self-declared ages are limited to local development.
 
 ## Try a call
 
-With **Node.js 24** and a fresh checkout, run
+For local development, use a fictional adult profile and keep the review server on your own device. With **Node.js 24** and a fresh checkout, run
 
 ```sh
 npm ci

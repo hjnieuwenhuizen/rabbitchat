@@ -177,7 +177,7 @@ export function useRoom({ topics, solo, profile, search, reconnect, exit }: Opti
         vibe.current = ''
         setNow(Date.now())
         active.current = first
-        if (solo) {
+        if (local && solo) {
             const names = ['Biscuit', 'Poppy', 'Waffles']
             const partner = names[round % names.length]
             update({
@@ -223,7 +223,7 @@ export function useRoom({ topics, solo, profile, search, reconnect, exit }: Opti
         } catch {
             if (active.current?.id === first.id) {
                 active.current = undefined
-                setProblem('Matching is unavailable. Try again or use solo practice.')
+                setProblem('Matching is unavailable. Please try again later.')
             }
         } finally {
             setBusy(false)
@@ -236,7 +236,7 @@ export function useRoom({ topics, solo, profile, search, reconnect, exit }: Opti
             void finish('leave', 'Camera unavailable. Reconnect to try again.')
             return
         }
-        if (solo) {
+        if (local && solo) {
             update({
                 ...state,
                 phase: 'live',
@@ -410,7 +410,7 @@ export function useRoom({ topics, solo, profile, search, reconnect, exit }: Opti
                     : (await api.current!.send({ type: 'ice', id, room })).iceServers
             if (!valid()) return
             if (!local && !solo && !relay?.length) throw new Error('Relay unavailable')
-            if (solo) {
+            if (local && solo) {
                 const bunny = avatar()
                 fallback.current = bunny.track
                 cleanup = bunny.close
